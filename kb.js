@@ -49,8 +49,9 @@ function periodFor(q) {
 }
 
 // Live questions ("yesterday", "today", "this week"…) are Mycroft's, never the KB's.
+// Same list as the app's isVolatileQuery (src/cache.ts) — keep the two aligned.
 const VOLATILE_RE =
-  /\b(today|tonight|yesterday|last night|now|right now|currently|this (week|month|morning)|(last|past)\s+(few\s+)?(\d+\s+)?(days?|weeks?|hours?)|per day|daily|weekly|so far)\b/i;
+  /\b(today|tonight|yesterday|last night|now|right now|currently|recent(ly)?|this (week|month|morning)|(last|past)\s+(few\s+|couple\s+of\s+)?(\d+\s+)?(days?|weeks?|months?|hours?)|per day|per week|daily|weekly|day.?wise|so far|latest)\b/i;
 
 // Facts for a question or topic: from the named period; otherwise the newest
 // period that has a matching fact. Every keyword of a fact must appear. First
