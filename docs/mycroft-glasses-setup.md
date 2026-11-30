@@ -112,3 +112,22 @@ to require approval again.
 - Web searches get topic keywords only, with digits removed. They never get
   the transcript or internal figures.
 - Logs keep status only.
+
+## DTC results knowledge base
+
+`kb/dtc-results.json` holds DTC's published quarterly results (Q1–Q3 2026), each
+fact checked against the PDF listed for its period. It is the one place these
+figures live:
+
+- **Glasses:** `GET /api/kb` (wearer key) — the app keeps a copy and answers
+  "revenue", "EBITDA", "fleet"… from the newest quarter, or the quarter named.
+- **Topic Cues:** company-level topics (revenue, EBITDA, profit, fleet, market
+  share, dividend…) are answered from it before Mycroft, tagged `DTC report`,
+  and still go through the claim check. A topic naming a month, or a live window
+  ("yesterday"), goes to Mycroft.
+- **CEO brief:** on the day a new quarter is published and the day after, its
+  headline leads the brief.
+
+To add a quarter: add a period to the top of `periods` with its `published` date,
+source URLs, a `headline` and `facts`; run `node tests/brief-cue.test.js`.
+Facts not yet checked go under `notChecked` and are never served.

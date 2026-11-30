@@ -27,6 +27,7 @@ const mycroft = require('./mycroft');
 const g2news = require('./news');
 const llm = require('./llm');
 const grounding = require('./grounding');
+const kb = require('./kb');
 
 const MAX_CRITICAL = 5;
 
@@ -313,7 +314,10 @@ async function build(label = 'manual') {
     // At most 2 DTC posts count as critical (after a restart every post is
     // "new"); the rest go to "more".
     const news = dtcNewsItems(now);
-    const critical = [...manual.splice(0), ...ops.items, ...k.critical, ...(ext || []), ...news.slice(0, 2)];
+    // The day a new quarter's results come out (and the day after), they lead the brief.
+    const r = kb.newResultsItem(date);
+    const results = r ? [{ id: newId(), kind: 'results', title: r.title, detail: 'From DTC\'s published results.', source: r.source, url: r.url }] : [];
+    const critical = [...manual.splice(0), ...results, ...ops.items, ...k.critical, ...(ext || []), ...news.slice(0, 2)];
     k.more.unshift(...news.slice(2));
     draft = {
       id: newId(),
