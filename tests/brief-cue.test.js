@@ -35,6 +35,8 @@ const llmCalls = [];
 const reply = (content, citations = []) => ({
   choices: [{ message: { content, annotations: citations.map((c) => ({ type: 'url_citation', url_citation: c })) } }],
 });
+// Sample news is dated today (Dubai): the brief keeps only the last 48 hours.
+const RECENT = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
 const openrouter = http.createServer((req, res) => {
   let b = ''; req.on('data', (c) => (b += c));
   req.on('end', () => {
@@ -44,9 +46,9 @@ const openrouter = http.createServer((req, res) => {
     let out;
     if (/Find news from the last 48 hours/.test(user)) {
       out = reply(JSON.stringify([
-        { title: 'RTA sets new airport taxi tariff from 1 December', why: 'Airport fares change for 1,180 cabs', url: 'https://www.rta.ae/news/tariff', date: '2026-11-24' },
-        { title: 'Blog says taxis are changing', why: 'unofficial', url: 'https://example.com/post', date: '2026-11-24' },
-        { title: 'Uber cuts fares 40% in Dubai', why: 'INVENTED number', url: 'https://www.gulfnews.com/uber', date: '2026-11-24' },
+        { title: 'RTA sets new airport taxi tariff from 1 December', why: 'Airport fares change for 1,180 cabs', url: 'https://www.rta.ae/news/tariff', date: RECENT },
+        { title: 'Blog says taxis are changing', why: 'unofficial', url: 'https://example.com/post', date: RECENT },
+        { title: 'Uber cuts fares 40% in Dubai', why: 'INVENTED number', url: 'https://www.gulfnews.com/uber', date: RECENT },
       ]), [
         { url: 'https://www.rta.ae/news/tariff', title: 'New airport taxi tariff', content: 'RTA announced a new airport taxi tariff from 1 December covering 1,180 cabs.' },
         { url: 'https://example.com/post', title: 'Blog', content: 'taxis are changing' },
@@ -87,7 +89,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const hl = brief._t.parseHighlights('Here are the points:\n1. Trips 412k yesterday\n- **Complaints up to 312**\nok\n4. Fourth line\n5. Fifth');
   assert.deepEqual(hl, ['Trips 412k yesterday', 'Complaints up to 312', 'Fourth line']);
   assert.deepEqual(brief._t.parseHighlights('NO_DATA'), []);
-  console.log('PASS unit: numbers, allow-list, KPI parsing, Mycroft highlights');
+  const vol = brief._t.parseVolumes('Here you go:\n- **TAXI**: trips=50, revenue=AED 18,619.00\nBOLT trips=1,175 revenue=159,502.50');
+  assert.deepEqual(vol, { taxi: { trips: 50, revenue: 18619 }, bolt: { trips: 1175, revenue: 159502.5 } });
+  assert.equal(brief._t.parseVolumes('TAXI trips=50 revenue=18619'), null); // Bolt missing: nothing, never a slice
+  assert.equal(brief._t.parseVolumes('NO_DATA'), null);
+  const vi = brief._t.volumeItems(vol, '06:30');
+  assert.equal(vi[0].title, 'Trips yesterday: 1,225 (Bolt 1,175 · drivers 50)');
+  assert.equal(vi[1].title, 'Revenue yesterday: AED 178,121.50 (Bolt 159,502.50 · drivers 18,619.00)');
+  assert.ok(brief._t.TOTALS_RE.test('Total trips were 57.') && brief._t.TOTALS_RE.test('Revenue AED 9,152.50'));
+  assert.ok(!brief._t.TOTALS_RE.test('Complaints 312, mostly airport rank waits') && !brief._t.TOTALS_RE.test('One minor collision in Deira'));
+  console.log('PASS unit: numbers, allow-list, KPI parsing, Mycroft highlights, Bolt + taxi totals');
 
   await new Promise((r) => mycroft.listen(0, r));
   await new Promise((r) => openrouter.listen(0, r));
