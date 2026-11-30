@@ -145,10 +145,37 @@ function parseVolumes(text) {
 const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
 const fmtAed = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function volumeItems(v, hhmm) {
+// A finished day's figures only grow as data arrives, so a later build that
+// reports a channel well below an earlier build for the same day is a partial
+// read (seen 2026-11-30: drivers 50 trips / AED 18,619 at 08:37, then 13 / 962
+// at 09:00). The earlier, larger reading is kept and the brief says so.
+// In memory only: a redeploy starts the day afresh.
+const DROP_TOLERANCE = 0.9; // a channel may come in up to 10% lower before it counts as a drop
+const dayVolumes = new Map(); // date -> { taxi: {trips, revenue, hhmm}, bolt: {...} }
+function guardVolumes(v, date, hhmm) {
+  const prev = dayVolumes.get(date) || {};
+  const out = {};
+  const kept = [];
+  for (const ch of ['taxi', 'bolt']) {
+    const now = { ...v[ch], hhmm };
+    const p = prev[ch];
+    const dropped = p && (now.trips < p.trips * DROP_TOLERANCE || now.revenue < p.revenue * DROP_TOLERANCE);
+    out[ch] = dropped ? p : now;
+    if (dropped) kept.push({ ch, prev: p, now });
+  }
+  for (const k of [...dayVolumes.keys()]) if (k !== date) dayVolumes.delete(k);
+  dayVolumes.set(date, out);
+  return { v: out, kept };
+}
+
+const CH_NAME = { taxi: 'drivers', bolt: 'Bolt' };
+function volumeItems(v, hhmm, kept = []) {
   const trips = v.taxi.trips + v.bolt.trips;
   const revenue = Math.round((v.taxi.revenue + v.bolt.revenue) * 100) / 100;
-  const detail = `Bolt + DTC taxi drivers, added up from Mycroft's figures at ${hhmm} (Dubai).`;
+  const note = kept
+    .map((k) => ` ${CH_NAME[k.ch]}: kept the ${k.prev.hhmm} figure; Mycroft's ${k.now.hhmm} figure (${fmtInt(k.now.trips)} trips, AED ${fmtAed(k.now.revenue)}) was lower, so looked partial.`)
+    .join('');
+  const detail = `Bolt + DTC taxi drivers, added up from Mycroft's figures at ${hhmm} (Dubai).${note}`;
   return [
     {
       id: newId(),
@@ -167,7 +194,7 @@ function volumeItems(v, hhmm) {
   ];
 }
 
-async function fetchVolumes(wearer, hhmm) {
+async function fetchVolumes(wearer, hhmm, date) {
   const prompt =
     "For yesterday, give DTC's trips and revenue for two channels, figures exactly as in your data, " +
     'in exactly this format and nothing else:\n' +
@@ -177,22 +204,32 @@ async function fetchVolumes(wearer, hhmm) {
   if (r.status !== 'success') return { items: [], error: `trips and revenue unavailable (${r.status})` };
   const v = parseVolumes(r.text);
   if (!v) return { items: [], error: 'trips and revenue unavailable (Bolt or taxi figures missing)' };
-  return { items: volumeItems(v, hhmm), error: '' };
+  const g = guardVolumes(v, date, hhmm);
+  return { items: volumeItems(g.v, hhmm, g.kept), error: '' };
 }
 
 // A highlight that states a trips or revenue total is dropped: the combined
 // figures above are the only totals the brief shows.
 const TOTALS_RE = /\b(trips?|revenue|rides?)\b[^.]*?\d|\d[^.]*?\b(trips?|revenue|rides?)\b/i;
 
+// A bare "label: number" line has no context for a CEO: no comparison, no
+// reason, often one vehicle or driver (seen 2026-11-30: "Insafe Hands distance:
+// 35.63 km"). Dropped unless it says what changed or why.
+const BARE_METRIC_RE = /^[^:\d]{1,60}:\s*(?:AED\s*)?[\d.,]+\s*(?:%|km|kms|m|mins?|minutes?|hrs?|hours?|AED|trips?)?\.?$/i;
+const CONTEXT_RE = /\b(vs\.?|versus|up|down|rose|fell|increased?|decreased?|above|below|than|normal|target|average|because|due to|after|compared)\b|[+−-]\d/i;
+const isJunkHighlight = (l) => BARE_METRIC_RE.test(l) && !CONTEXT_RE.test(l);
+
 async function fetchHighlights(wearer, hhmm) {
   const prompt =
     "For DTC's CEO: give the 3 most important points from yesterday's DTC operations data you can see, " +
     'OTHER than trip or revenue totals (for example fleet, bookings, complaints, safety, changes vs normal). ' +
+    'Each point must say what changed or why it matters (vs normal, target or last week); ' +
+    'no figures for a single vehicle or driver. ' +
     'One point per line, under 90 characters, figures exactly as in your data. Reply ONLY those lines. ' +
     'If you have no data, reply NO_DATA.';
   const r = await mycroft.askFinal(wearer, prompt, { maxPolls: 6 });
   if (r.status !== 'success') return { items: [], error: `ops highlights unavailable (${r.status})` };
-  const lines = parseHighlights(r.text).filter((l) => !TOTALS_RE.test(l));
+  const lines = parseHighlights(r.text).filter((l) => !TOTALS_RE.test(l) && !isJunkHighlight(l));
   if (!lines.length) return { items: [], error: 'ops highlights unavailable (no data)' };
   return {
     items: lines.map((l) => ({
@@ -299,7 +336,7 @@ async function build(label = 'manual') {
       ? Promise.resolve({ rows: [], items: [], error: noWearer })
       : c.kpis.length
         ? fetchKpis(wearer, c.kpis).then((k) => ({ ...k, items: [] }))
-        : Promise.all([fetchVolumes(wearer, hhmm), fetchHighlights(wearer, hhmm)]).then(([v, h]) => ({
+        : Promise.all([fetchVolumes(wearer, hhmm, date), fetchHighlights(wearer, hhmm)]).then(([v, h]) => ({
             rows: [],
             items: [...v.items, ...h.items],
             error: [v.error, h.items.length ? '' : h.error].filter(Boolean).join('; '),
@@ -444,5 +481,5 @@ function start() {
 module.exports = {
   start, build, publish, review, forGlasses,
   getDraft: () => draft, getPublished: () => published,
-  _t: { parseKpiLines, parseHighlights, parseVolumes, volumeItems, TOTALS_RE, kpiItems, parseNum, dubaiNow, addMin, reset: () => { draft = null; published = null; manual.length = 0; seenNews.clear(); slotsDone.clear(); } },
+  _t: { parseKpiLines, parseHighlights, parseVolumes, volumeItems, guardVolumes, isJunkHighlight, TOTALS_RE, kpiItems, parseNum, dubaiNow, addMin, reset: () => { draft = null; published = null; manual.length = 0; seenNews.clear(); slotsDone.clear(); dayVolumes.clear(); } },
 };

@@ -100,7 +100,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(vi[1].title, 'Revenue yesterday: AED 178,121.50 (Bolt 159,502.50 · drivers 18,619.00)');
   assert.ok(brief._t.TOTALS_RE.test('Total trips were 57.') && brief._t.TOTALS_RE.test('Revenue AED 9,152.50'));
   assert.ok(!brief._t.TOTALS_RE.test('Complaints 312, mostly airport rank waits') && !brief._t.TOTALS_RE.test('One minor collision in Deira'));
-  console.log('PASS unit: numbers, allow-list, KPI parsing, Mycroft highlights, Bolt + taxi totals');
+  // A later, lower reading for the same day is kept out (2026-11-30: drivers 50 → 13).
+  brief._t.reset();
+  assert.equal(brief._t.guardVolumes(vol, '2026-11-30', '08:37').kept.length, 0);
+  const low = { taxi: { trips: 13, revenue: 962 }, bolt: { trips: 1175, revenue: 159502.5 } };
+  const g2 = brief._t.guardVolumes(low, '2026-11-30', '09:00');
+  assert.equal(g2.v.taxi.trips, 50); assert.equal(g2.v.bolt.trips, 1175);
+  assert.deepEqual(g2.kept.map((k) => k.ch), ['taxi']);
+  const vk = brief._t.volumeItems(g2.v, '09:00', g2.kept);
+  assert.equal(vk[0].title, 'Trips yesterday: 1,225 (Bolt 1,175 · drivers 50)');
+  assert.match(vk[0].detail, /drivers: kept the 08:37 figure; Mycroft's 09:00 figure \(13 trips, AED 962\.00\) was lower/);
+  const up = { taxi: { trips: 55, revenue: 20000 }, bolt: { trips: 1180, revenue: 160000 } };
+  assert.equal(brief._t.guardVolumes(up, '2026-11-30', '12:00').v.taxi.trips, 55); // growth is taken
+  assert.equal(brief._t.guardVolumes(low, '2026-12-01', '06:30').v.taxi.trips, 13); // a new day starts afresh
+  brief._t.reset();
+  // Bare "label: number" highlights are dropped unless they carry context.
+  assert.ok(brief._t.isJunkHighlight('Insafe Hands distance: 35.63 km'));
+  assert.ok(brief._t.isJunkHighlight('Fleet utilisation: 82%'));
+  assert.ok(!brief._t.isJunkHighlight('Fleet utilisation: 82%, down from 88% last week'));
+  assert.ok(!brief._t.isJunkHighlight('Complaints 312, mostly airport rank waits'));
+  assert.ok(!brief._t.isJunkHighlight('One minor collision in Deira, no injuries'));
+  console.log('PASS unit: numbers, allow-list, KPI parsing, Mycroft highlights, Bolt + taxi totals, volume guard, junk highlights');
   const kb = require('../kb');
   assert.match(kb.match('What was revenue?')[0].text, /^Q3 2026 revenue: AED 735\.5m/);
   assert.match(kb.match('Q1 revenue')[0].text, /AED 551\.1m/);

@@ -30,8 +30,8 @@ const mycroft = http.createServer((req, res) => {
     if (/TAXI trips=<number>/.test(msg)) {
       text = 'TAXI trips=50 revenue=18,619.00\nBOLT trips=1,175 revenue=159,502.50';
     } else if (/most important points from yesterday/.test(msg)) {
-      // Line 1 states a total: the brief must drop it (only the combined totals show).
-      text = '1. Total trips were 57.\n2. Complaints 312, mostly airport rank waits\n3. One minor collision in Deira, no injuries';
+      // Line 1 states a total and line 4 is a bare one-vehicle metric: the brief must drop both.
+      text = '1. Total trips were 57.\n2. Complaints 312, mostly airport rank waits\n3. One minor collision in Deira, no injuries\n4. Insafe Hands distance: 35.63 km';
     } else if (/Metric \| yesterday \| last week/.test(msg)) {
       text = 'Trips | 412k | 400k\nFleet on road | 5,210 | 5,190\nCustomer complaints | 312 | 264\nSafety incidents | 1 | 0\nRevenue | n/a | n/a';
     } else if (/Quick lookup/.test(msg)) {
