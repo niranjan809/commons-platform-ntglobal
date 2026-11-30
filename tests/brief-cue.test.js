@@ -35,6 +35,8 @@ const llmCalls = [];
 const reply = (content, citations = []) => ({
   choices: [{ message: { content, annotations: citations.map((c) => ({ type: 'url_citation', url_citation: c })) } }],
 });
+// Sample news is dated today (Dubai): the brief keeps only the last 48 hours.
+const RECENT = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
 const openrouter = http.createServer((req, res) => {
   let b = ''; req.on('data', (c) => (b += c));
   req.on('end', () => {
@@ -44,16 +46,18 @@ const openrouter = http.createServer((req, res) => {
     let out;
     if (/Find news from the last 48 hours/.test(user)) {
       out = reply(JSON.stringify([
-        { title: 'RTA sets new airport taxi tariff from 1 December', why: 'Airport fares change for 1,180 cabs', url: 'https://www.rta.ae/news/tariff', date: '2026-11-24' },
-        { title: 'Blog says taxis are changing', why: 'unofficial', url: 'https://example.com/post', date: '2026-11-24' },
-        { title: 'Uber cuts fares 40% in Dubai', why: 'INVENTED number', url: 'https://www.gulfnews.com/uber', date: '2026-11-24' },
+        { title: 'RTA sets new airport taxi tariff from 1 December', why: 'Airport fares change for 1,180 cabs', url: 'https://www.rta.ae/news/tariff', date: RECENT },
+        { title: 'Blog says taxis are changing', why: 'unofficial', url: 'https://example.com/post', date: RECENT },
+        { title: 'Uber cuts fares 40% in Dubai', why: 'INVENTED number', url: 'https://www.gulfnews.com/uber', date: RECENT },
       ]), [
         { url: 'https://www.rta.ae/news/tariff', title: 'New airport taxi tariff', content: 'RTA announced a new airport taxi tariff from 1 December covering 1,180 cabs.' },
         { url: 'https://example.com/post', title: 'Blog', content: 'taxis are changing' },
         { url: 'https://www.gulfnews.com/uber', title: 'Uber in Dubai', content: 'Uber adjusted some fares in Dubai.' },
       ]);
     } else if (/LAST 2 MINUTES/.test(user)) {
-      out = /Careem/.test(user)
+      out = /EBITDA/.test(user)
+        ? reply(JSON.stringify({ cue_worthy: true, topic: 'DTC EBITDA', internal_question: 'What was DTC EBITDA last quarter?', web_keywords: 'DTC EBITDA' }))
+        : /Careem/.test(user)
         ? reply(JSON.stringify({ cue_worthy: true, topic: 'Careem launch', internal_question: 'Careem data?', web_keywords: 'Careem Dubai launch' }))
         : reply(JSON.stringify({ cue_worthy: true, topic: 'Bolt volumes', internal_question: 'How many Bolt trips in October?', web_keywords: 'Bolt Dubai' }));
     } else if (/Recent news or official information/.test(user)) {
@@ -61,7 +65,7 @@ const openrouter = http.createServer((req, res) => {
         { url: 'https://www.gulfnews.com/careem', title: 'Careem launch', content: 'Careem launched a new service in Dubai on 20 November.' },
       ]);
     } else if (/Write the single most useful fact/.test(user)) {
-      out = reply(JSON.stringify({ cue: /Careem/.test(user) ? 'Careem launched a new service in Dubai on 20 November' : 'Bolt trips Oct: 412,000, +6% vs Sep' }));
+      out = reply(JSON.stringify({ cue: /EBITDA/.test(user) ? 'Q3 EBITDA AED 166.5m, up 10.0% YoY' : /Careem/.test(user) ? 'Careem launched a new service in Dubai on 20 November' : 'Bolt trips Oct: 412,000, +6% vs Sep' }));
     } else if (/STATEMENT:/.test(user)) {
       out = reply(JSON.stringify(/INVENTED/.test(user) ? { supported: false, unsupported: ['x'] } : { supported: true, unsupported: [] }));
     } else {
@@ -87,7 +91,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const hl = brief._t.parseHighlights('Here are the points:\n1. Trips 412k yesterday\n- **Complaints up to 312**\nok\n4. Fourth line\n5. Fifth');
   assert.deepEqual(hl, ['Trips 412k yesterday', 'Complaints up to 312', 'Fourth line']);
   assert.deepEqual(brief._t.parseHighlights('NO_DATA'), []);
-  console.log('PASS unit: numbers, allow-list, KPI parsing, Mycroft highlights');
+  const vol = brief._t.parseVolumes('Here you go:\n- **TAXI**: trips=50, revenue=AED 18,619.00\nBOLT trips=1,175 revenue=159,502.50');
+  assert.deepEqual(vol, { taxi: { trips: 50, revenue: 18619 }, bolt: { trips: 1175, revenue: 159502.5 } });
+  assert.equal(brief._t.parseVolumes('TAXI trips=50 revenue=18619'), null); // Bolt missing: nothing, never a slice
+  assert.equal(brief._t.parseVolumes('NO_DATA'), null);
+  const vi = brief._t.volumeItems(vol, '06:30');
+  assert.equal(vi[0].title, 'Trips yesterday: 1,225 (Bolt 1,175 · drivers 50)');
+  assert.equal(vi[1].title, 'Revenue yesterday: AED 178,121.50 (Bolt 159,502.50 · drivers 18,619.00)');
+  assert.ok(brief._t.TOTALS_RE.test('Total trips were 57.') && brief._t.TOTALS_RE.test('Revenue AED 9,152.50'));
+  assert.ok(!brief._t.TOTALS_RE.test('Complaints 312, mostly airport rank waits') && !brief._t.TOTALS_RE.test('One minor collision in Deira'));
+  console.log('PASS unit: numbers, allow-list, KPI parsing, Mycroft highlights, Bolt + taxi totals');
+  const kb = require('../kb');
+  assert.match(kb.match('What was revenue?')[0].text, /^Q3 2026 revenue: AED 735\.5m/);
+  assert.match(kb.match('Q1 revenue')[0].text, /AED 551\.1m/);
+  assert.match(kb.match('H1 profit')[0].text, /H1 2026: AED 61\.1m/);
+  assert.match(kb.match('dividend')[0].text, /302\.7m/); // only in Q1: falls back to the newest period that has it
+  assert.deepEqual(kb.match('trips yesterday'), []); // live → Mycroft
+  assert.ok(kb.isCompanyTopic('DTC EBITDA last quarter') && !kb.isCompanyTopic('How many Bolt trips in October?'));
+  assert.match(kb.newResultsItem('2026-11-10').title, /^DTC Q3 2026 results: revenue AED 735\.5m/);
+  assert.equal(kb.newResultsItem('2026-11-12'), null);
+  assert.ok(!('notChecked' in kb.forGlasses()) && kb.forGlasses().periods[0].id === 'Q3-2026');
+  console.log('PASS unit: DTC results knowledge base');
 
   await new Promise((r) => mycroft.listen(0, r));
   await new Promise((r) => openrouter.listen(0, r));
@@ -204,6 +228,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const con = JSON.stringify(await (await call('GET', '/api/ops/cues', null, ops)).json());
       assert.ok(!con.includes(TRANSCRIPT_MARK));
       assert.ok(!out.includes(TRANSCRIPT_MARK), 'server stdout leaked transcript');
+    });
+    await ok('company-level topic is answered from DTC results, not Mycroft', async () => {
+      await sleep(5200); // this wearer's last analysis was < CUE_INTERVAL_MS ago
+      await seg(CFO_KEY, 'Before the board pack goes out, what did EBITDA do last quarter? I want the published number.');
+      let c = null;
+      for (let i = 0; i < 30 && !c; i++) { await sleep(200); c = (await (await call('GET', '/api/ops/cues', null, ops)).json()).cues.find((x) => x.origin === 'kb'); }
+      if (!c) console.log('CUES', JSON.stringify((await (await call('GET', '/api/ops/cues', null, ops)).json()).cues), 'LOG', out.slice(-1200));
+      assert.ok(c, 'no kb cue');
+      assert.equal(c.tag, 'DTC report');
+      assert.equal(c.text, 'Q3 EBITDA AED 166.5m, up 10.0% YoY');
+    });
+    await ok('/api/kb serves checked results to a wearer only', async () => {
+      assert.equal((await call('GET', '/api/kb', null, {})).status, 401);
+      const j = await (await call('GET', '/api/kb', null, { 'X-Wearer-Key': CEO_KEY })).json();
+      assert.deepEqual(j.periods.map((p) => p.id), ['Q3-2026', 'Q2-2026', 'Q1-2026']);
+      assert.ok(!('notChecked' in j) && !JSON.stringify(j).includes('2.6 million'));
     });
     await ok('stop clears the meeting session', async () => {
       assert.equal((await call('POST', '/api/mycroft/cue/stop', {}, { 'X-Wearer-Key': CFO_KEY })).status, 200);

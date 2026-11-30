@@ -4,7 +4,8 @@
 // v0.9.5 — not part of meeting notes), the app sends each transcribed segment
 // here. Every CUE_INTERVAL_MS the relay:
 //   1. spots the topic in the last 2 minutes (model; no answer is written here),
-//   2. asks DTC's own data first (Mycroft, as MYCROFT_CUE_WEARER or the wearer),
+//   2. asks DTC's own data first: published results (kb.js) for company-level
+//      topics, otherwise Mycroft (as MYCROFT_CUE_WEARER or the wearer),
 //   3. searches the web ONLY if Mycroft has nothing — keywords only, allow-listed
 //      sources only, nothing from the transcript or internal figures leaves,
 //   4. drafts a ≤90-character cue from those sources and checks every claim and
@@ -17,6 +18,7 @@ const crypto = require('crypto');
 const mycroft = require('./mycroft');
 const llm = require('./llm');
 const grounding = require('./grounding');
+const kb = require('./kb');
 
 const WINDOW_MS = 2 * 60 * 1000;
 const IDLE_PURGE_MS = 10 * 60 * 1000;
@@ -120,11 +122,23 @@ async function analyse(wearer, s) {
   let tag = '';
   let origin = '';
 
-  // 1. Internal first: DTC data via Mycroft (rate-limited; skipped while the
+  // 0. Company-level topics (revenue, EBITDA, fleet, market share…): DTC's
+  //    published results first (kb/dtc-results.json). Same checks as any cue.
+  const q = String(spot.internal_question || '').trim();
+  const kbAsk = `${spot.topic} ${q}`;
+  if (kb.isCompanyTopic(kbAsk)) {
+    const hits = kb.match(kbAsk);
+    if (hits.length) {
+      sources = hits.map((h) => `${h.period}: ${h.text}`);
+      tag = 'DTC report';
+      origin = 'kb';
+    }
+  }
+
+  // 1. Otherwise DTC data via Mycroft (rate-limited; skipped while the
   //    wearer's own question is in flight — that would return "busy").
   const cueWearer = mycroft.wearerById(process.env.MYCROFT_CUE_WEARER) || wearer;
-  const q = String(spot.internal_question || '').trim();
-  if (q && Date.now() - s.lastMycroftAt >= cfg().mycroftGapMs) {
+  if (!sources.length && q && Date.now() - s.lastMycroftAt >= cfg().mycroftGapMs) {
     s.lastMycroftAt = Date.now();
     const r = await mycroft.askFinal(
       cueWearer,

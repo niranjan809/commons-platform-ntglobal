@@ -27,6 +27,7 @@ const mycroft = require('./mycroft');
 const g2news = require('./news');
 const llm = require('./llm');
 const grounding = require('./grounding');
+const kb = require('./kb');
 
 const MAX_CRITICAL = 5;
 
@@ -118,14 +119,80 @@ function parseHighlights(text) {
     .slice(0, 3);
 }
 
+// ── Trips and revenue: DTC taxi drivers + Bolt, combined ────────────────────
+// Asked separately so the brief never leads with one channel's slice as if it
+// were DTC's whole day (seen 2026-11-28: "Total trips: 57" = drivers only).
+// Mycroft gives each channel; the relay adds them up, so the total is exactly
+// the sum of figures Mycroft reported. A channel missing → no volume items.
+function parseVolumes(text) {
+  const t = String(text || '');
+  if (/\bNO_DATA\b/i.test(t)) return null;
+  const line = (tag) => {
+    const m = new RegExp(
+      `^[\\s\\-*•]*\\**${tag}\\**\\s*[:\\-]?\\s*trips\\s*[=:]\\s*([\\d,]+)\\s*[,;·|]?\\s*revenue\\s*[=:]\\s*(?:AED|dh?irhams?)?\\s*([\\d,]+(?:\\.\\d+)?)`,
+      'im',
+    ).exec(t);
+    if (!m) return null;
+    const trips = parseNum(m[1]);
+    const revenue = parseNum(m[2]);
+    return trips === null || revenue === null ? null : { trips, revenue };
+  };
+  const taxi = line('TAXI');
+  const bolt = line('BOLT');
+  return taxi && bolt ? { taxi, bolt } : null;
+}
+
+const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
+const fmtAed = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function volumeItems(v, hhmm) {
+  const trips = v.taxi.trips + v.bolt.trips;
+  const revenue = Math.round((v.taxi.revenue + v.bolt.revenue) * 100) / 100;
+  const detail = `Bolt + DTC taxi drivers, added up from Mycroft's figures at ${hhmm} (Dubai).`;
+  return [
+    {
+      id: newId(),
+      kind: 'ops',
+      title: `Trips yesterday: ${fmtInt(trips)} (Bolt ${fmtInt(v.bolt.trips)} · drivers ${fmtInt(v.taxi.trips)})`,
+      detail,
+      source: 'Mycroft',
+    },
+    {
+      id: newId(),
+      kind: 'ops',
+      title: `Revenue yesterday: AED ${fmtAed(revenue)} (Bolt ${fmtAed(v.bolt.revenue)} · drivers ${fmtAed(v.taxi.revenue)})`,
+      detail,
+      source: 'Mycroft',
+    },
+  ];
+}
+
+async function fetchVolumes(wearer, hhmm) {
+  const prompt =
+    "For yesterday, give DTC's trips and revenue for two channels, figures exactly as in your data, " +
+    'in exactly this format and nothing else:\n' +
+    'TAXI trips=<number> revenue=<number>\nBOLT trips=<number> revenue=<number>\n' +
+    'TAXI = DTC taxi drivers, BOLT = Bolt. Revenue in AED. If you have no data for either, reply NO_DATA.';
+  const r = await mycroft.askFinal(wearer, prompt, { maxPolls: 6 });
+  if (r.status !== 'success') return { items: [], error: `trips and revenue unavailable (${r.status})` };
+  const v = parseVolumes(r.text);
+  if (!v) return { items: [], error: 'trips and revenue unavailable (Bolt or taxi figures missing)' };
+  return { items: volumeItems(v, hhmm), error: '' };
+}
+
+// A highlight that states a trips or revenue total is dropped: the combined
+// figures above are the only totals the brief shows.
+const TOTALS_RE = /\b(trips?|revenue|rides?)\b[^.]*?\d|\d[^.]*?\b(trips?|revenue|rides?)\b/i;
+
 async function fetchHighlights(wearer, hhmm) {
   const prompt =
-    "For DTC's CEO: give the 3 most important points from yesterday's DTC operations data you can see " +
-    '(trips, revenue, fleet, bookings, complaints, safety). One point per line, under 90 characters, ' +
-    'figures exactly as in your data. Reply ONLY those lines. If you have no data, reply NO_DATA.';
+    "For DTC's CEO: give the 3 most important points from yesterday's DTC operations data you can see, " +
+    'OTHER than trip or revenue totals (for example fleet, bookings, complaints, safety, changes vs normal). ' +
+    'One point per line, under 90 characters, figures exactly as in your data. Reply ONLY those lines. ' +
+    'If you have no data, reply NO_DATA.';
   const r = await mycroft.askFinal(wearer, prompt, { maxPolls: 6 });
   if (r.status !== 'success') return { items: [], error: `ops highlights unavailable (${r.status})` };
-  const lines = parseHighlights(r.text);
+  const lines = parseHighlights(r.text).filter((l) => !TOTALS_RE.test(l));
   if (!lines.length) return { items: [], error: 'ops highlights unavailable (no data)' };
   return {
     items: lines.map((l) => ({
@@ -232,7 +299,11 @@ async function build(label = 'manual') {
       ? Promise.resolve({ rows: [], items: [], error: noWearer })
       : c.kpis.length
         ? fetchKpis(wearer, c.kpis).then((k) => ({ ...k, items: [] }))
-        : fetchHighlights(wearer, hhmm).then((h) => ({ ...h, rows: [] }));
+        : Promise.all([fetchVolumes(wearer, hhmm), fetchHighlights(wearer, hhmm)]).then(([v, h]) => ({
+            rows: [],
+            items: [...v.items, ...h.items],
+            error: [v.error, h.items.length ? '' : h.error].filter(Boolean).join('; '),
+          }));
     const [ops, ext] = await Promise.all([
       opsTask.catch(() => ({ rows: [], items: [], error: 'ops data unavailable (error)' })),
       c.web && llm.available() ? externalItems(date).catch(() => null) : Promise.resolve([]),
@@ -243,7 +314,10 @@ async function build(label = 'manual') {
     // At most 2 DTC posts count as critical (after a restart every post is
     // "new"); the rest go to "more".
     const news = dtcNewsItems(now);
-    const critical = [...manual.splice(0), ...ops.items, ...k.critical, ...(ext || []), ...news.slice(0, 2)];
+    // The day a new quarter's results come out (and the day after), they lead the brief.
+    const r = kb.newResultsItem(date);
+    const results = r ? [{ id: newId(), kind: 'results', title: r.title, detail: 'From DTC\'s published results.', source: r.source, url: r.url }] : [];
+    const critical = [...manual.splice(0), ...results, ...ops.items, ...k.critical, ...(ext || []), ...news.slice(0, 2)];
     k.more.unshift(...news.slice(2));
     draft = {
       id: newId(),
@@ -370,5 +444,5 @@ function start() {
 module.exports = {
   start, build, publish, review, forGlasses,
   getDraft: () => draft, getPublished: () => published,
-  _t: { parseKpiLines, parseHighlights, kpiItems, parseNum, dubaiNow, addMin, reset: () => { draft = null; published = null; manual.length = 0; seenNews.clear(); slotsDone.clear(); } },
+  _t: { parseKpiLines, parseHighlights, parseVolumes, volumeItems, TOTALS_RE, kpiItems, parseNum, dubaiNow, addMin, reset: () => { draft = null; published = null; manual.length = 0; seenNews.clear(); slotsDone.clear(); } },
 };

@@ -824,6 +824,17 @@ app.get('/api/mycroft/brief', requireWearer, (req, res) => {
   res.json(ceoBrief.forGlasses());
 });
 
+// DTC's published quarterly results (kb/dtc-results.json): the one store of
+// company-level figures. The glasses keep a copy for instant answers.
+app.get('/api/kb', requireWearer, (req, res) => {
+  try {
+    res.json(require('./kb').forGlasses());
+  } catch (e) {
+    console.error('kb error:', e.message);
+    res.status(500).json({ error: 'kb_unavailable' });
+  }
+});
+
 app.post('/api/mycroft/cue/segment', requireWearer, (req, res) => {
   const text = req.body && typeof req.body.text === 'string' ? req.body.text : '';
   res.json(cueAgent.addSegment(req.wearer, text));
