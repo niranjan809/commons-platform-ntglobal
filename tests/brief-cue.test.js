@@ -96,8 +96,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(brief._t.parseVolumes('TAXI trips=50 revenue=18619'), null); // Bolt missing: nothing, never a slice
   assert.equal(brief._t.parseVolumes('NO_DATA'), null);
   const vi = brief._t.volumeItems(vol, '06:30');
-  assert.equal(vi[0].title, 'Trips yesterday: 1,225 (Bolt 1,175 · drivers 50)');
-  assert.equal(vi[1].title, 'Revenue yesterday: AED 178,121.50 (Bolt 159,502.50 · drivers 18,619.00)');
+  assert.equal(vi[0].title, 'Bolt trips yesterday: 1,175'); // Bolt only (2026-12-01)
+  assert.equal(vi[1].title, 'Bolt revenue yesterday: AED 159,502.50');
+  assert.ok(!/drivers|1,225/.test(vi.map((i) => i.title + i.detail).join(' ')));
   assert.ok(brief._t.TOTALS_RE.test('Total trips were 57.') && brief._t.TOTALS_RE.test('Revenue AED 9,152.50'));
   assert.ok(!brief._t.TOTALS_RE.test('Complaints 312, mostly airport rank waits') && !brief._t.TOTALS_RE.test('One minor collision in Deira'));
   // A later, lower reading for the same day is kept out (2026-11-30: drivers 50 → 13).
@@ -108,8 +109,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(g2.v.taxi.trips, 50); assert.equal(g2.v.bolt.trips, 1175);
   assert.deepEqual(g2.kept.map((k) => k.ch), ['taxi']);
   const vk = brief._t.volumeItems(g2.v, '09:00', g2.kept);
-  assert.equal(vk[0].title, 'Trips yesterday: 1,225 (Bolt 1,175 · drivers 50)');
-  assert.match(vk[0].detail, /drivers: kept the 08:37 figure; Mycroft's 09:00 figure \(13 trips, AED 962\.00\) was lower/);
+  assert.equal(vk[0].title, 'Bolt trips yesterday: 1,175');
+  assert.ok(!/kept/.test(vk[0].detail)); // a taxi-only drop is not shown
+  const lowBolt = { taxi: { trips: 55, revenue: 20000 }, bolt: { trips: 300, revenue: 40000 } };
+  const g3 = brief._t.guardVolumes(lowBolt, '2026-11-30', '10:00');
+  const vb = brief._t.volumeItems(g3.v, '10:00', g3.kept);
+  assert.equal(vb[0].title, 'Bolt trips yesterday: 1,175');
+  assert.match(vb[0].detail, /Kept the 09:00 figure; Mycroft's 10:00 figure \(300 trips, AED 40,000\.00\) was lower/);
   const up = { taxi: { trips: 55, revenue: 20000 }, bolt: { trips: 1180, revenue: 160000 } };
   assert.equal(brief._t.guardVolumes(up, '2026-11-30', '12:00').v.taxi.trips, 55); // growth is taken
   assert.equal(brief._t.guardVolumes(low, '2026-12-01', '06:30').v.taxi.trips, 13); // a new day starts afresh
@@ -120,7 +126,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.ok(!brief._t.isJunkHighlight('Fleet utilisation: 82%, down from 88% last week'));
   assert.ok(!brief._t.isJunkHighlight('Complaints 312, mostly airport rank waits'));
   assert.ok(!brief._t.isJunkHighlight('One minor collision in Deira, no injuries'));
-  console.log('PASS unit: numbers, allow-list, KPI parsing, Mycroft highlights, Bolt + taxi totals, volume guard, junk highlights');
+  console.log('PASS unit: numbers, allow-list, KPI parsing, Mycroft highlights, Bolt-only volumes, volume guard, junk highlights');
   const kb = require('../kb');
   assert.match(kb.match('What was revenue?')[0].text, /^Q3 2026 revenue: AED 735\.5m/);
   assert.match(kb.match('Q1 revenue')[0].text, /AED 551\.1m/);

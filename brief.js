@@ -168,29 +168,17 @@ function guardVolumes(v, date, hhmm) {
   return { v: out, kept };
 }
 
-const CH_NAME = { taxi: 'drivers', bolt: 'Bolt' };
+// The brief shows Bolt only (decided 2026-12-01); taxi-driver figures are
+// still read and guarded but not shown.
 function volumeItems(v, hhmm, kept = []) {
-  const trips = v.taxi.trips + v.bolt.trips;
-  const revenue = Math.round((v.taxi.revenue + v.bolt.revenue) * 100) / 100;
-  const note = kept
-    .map((k) => ` ${CH_NAME[k.ch]}: kept the ${k.prev.hhmm} figure; Mycroft's ${k.now.hhmm} figure (${fmtInt(k.now.trips)} trips, AED ${fmtAed(k.now.revenue)}) was lower, so looked partial.`)
-    .join('');
-  const detail = `Bolt + DTC taxi drivers, added up from Mycroft's figures at ${hhmm} (Dubai).${note}`;
+  const k = kept.find((x) => x.ch === 'bolt');
+  const note = k
+    ? ` Kept the ${k.prev.hhmm} figure; Mycroft's ${k.now.hhmm} figure (${fmtInt(k.now.trips)} trips, AED ${fmtAed(k.now.revenue)}) was lower, so looked partial.`
+    : '';
+  const detail = `Bolt figures from Mycroft at ${hhmm} (Dubai).${note}`;
   return [
-    {
-      id: newId(),
-      kind: 'ops',
-      title: `Trips yesterday: ${fmtInt(trips)} (Bolt ${fmtInt(v.bolt.trips)} · drivers ${fmtInt(v.taxi.trips)})`,
-      detail,
-      source: 'Mycroft',
-    },
-    {
-      id: newId(),
-      kind: 'ops',
-      title: `Revenue yesterday: AED ${fmtAed(revenue)} (Bolt ${fmtAed(v.bolt.revenue)} · drivers ${fmtAed(v.taxi.revenue)})`,
-      detail,
-      source: 'Mycroft',
-    },
+    { id: newId(), kind: 'ops', title: `Bolt trips yesterday: ${fmtInt(v.bolt.trips)}`, detail, source: 'Mycroft' },
+    { id: newId(), kind: 'ops', title: `Bolt revenue yesterday: AED ${fmtAed(v.bolt.revenue)}`, detail, source: 'Mycroft' },
   ];
 }
 
