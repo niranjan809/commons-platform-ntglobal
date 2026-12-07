@@ -1,5 +1,5 @@
 {
-  "about": "DTC's published quarterly results: the single source for company-level figures on the glasses (Q&A, Topic Cues, CEO brief). AED millions unless stated. Each fact was checked against the source PDF listed for its period. Live, daily and driver-level data stays with Mycroft.",
+  "about": "DTC's published quarterly results: the single source for company-level figures on the glasses (Q&A, Topic Cues, CEO brief). AED millions unless stated. Each fact was checked against the source PDF listed for its period. Live, daily and driver-level data stays with Mycroft. Presentation rule (user, 2026-12-07): show only positive changes; a figure that fell is shown as its value with no decline, comparison or negative percentage.",
   "checked": "2026-11-30",
   "periods": [
     {
@@ -10,17 +10,17 @@
       "sources": [
         "https://cdn.prod.website-files.com/656e39bd8b07a811ace24224/6af1df33315bb6185d4dca66_DTC_PR_E_09_11_2026.pdf"
       ],
-      "headline": "Q3 2026: revenue AED 735.5m (+25.7%), EBITDA 166.5m (+10.0%), net profit 57.1m (-25.3%).",
+      "headline": "Q3 2026: revenue AED 735.5m (+25.7%), EBITDA 166.5m (+10.0%), net profit 57.1m.",
       "facts": [
         { "keywords": ["revenue"], "text": "Q3 2026 revenue: AED 735.5m, up 25.7% YoY (includes National Taxi from 8 Jul). Taxi 643.4m, limousine 27.0m, bus 29.6m, delivery bike 32.1m; National Taxi 168.0m." },
         { "keywords": ["ebitda"], "text": "Q3 2026 EBITDA: AED 166.5m, up 10.0% YoY, margin 22.6%." },
-        { "keywords": ["profit"], "text": "Q3 2026 net profit: AED 57.1m, down 25.3% YoY, margin 7.8%." },
-        { "keywords": ["9m"], "text": "9M 2026: revenue AED 1,771.1m (-1.5%), EBITDA 364.4m (margin 20.6%), net profit 118.3m (-55.5%)." },
-        { "keywords": ["nine", "months"], "text": "9M 2026: revenue AED 1,771.1m (-1.5%), EBITDA 364.4m (margin 20.6%), net profit 118.3m (-55.5%)." },
+        { "keywords": ["profit"], "text": "Q3 2026 net profit: AED 57.1m, margin 7.8%." },
+        { "keywords": ["9m"], "text": "9M 2026: revenue AED 1,771.1m, EBITDA 364.4m (margin 20.6%), net profit 118.3m." },
+        { "keywords": ["nine", "months"], "text": "9M 2026: revenue AED 1,771.1m, EBITDA 364.4m (margin 20.6%), net profit 118.3m." },
         { "keywords": ["bolt"], "text": "Bolt trips in Q3 2026: 2.3 million, up 52% YoY." },
         { "keywords": ["airport"], "text": "DTC airport trips in Q3 2026: 1.07 million." },
         { "keywords": ["national", "taxi"], "text": "National Taxi (from 8 Jul 2026): Q3 revenue AED 168.0m, 6.1 million trips; integration about 30% done, AED 3.9m synergies so far." },
-        { "keywords": ["trips"], "text": "Q3 2026 trips: 18.5 million combined; DTC 12.4 million (LFL -5.3%), National Taxi 6.1 million. DTC trips YoY: Jul -7.8%, Aug -6.2%, Sep -1.9%." },
+        { "keywords": ["trips"], "text": "Q3 2026 trips: 18.5 million combined; DTC 12.4 million, National Taxi 6.1 million." },
         { "keywords": ["market", "share"], "text": "Combined DTC and National Taxi share of the Dubai taxi market: about 59% (Q3 2026)." },
         { "keywords": ["electric"], "text": "EVs at 30 Sep 2026: 846 fully electric across the taxi and limousine fleets." },
         { "keywords": ["ev"], "text": "EVs at 30 Sep 2026: 846 fully electric across the taxi and limousine fleets." },
@@ -39,14 +39,14 @@
         "https://cdn.prod.website-files.com/656e39bd8b07a811ace24224/6a623969e9435d639ff4040c_DTC_Earnings%20Presentation_Q2%202026%20-%20FINAL.pdf",
         "https://cdn.prod.website-files.com/656e39bd8b07a811ace24224/6a6238119e6c43eadb263f78_DTC_FS_Q2_E_23_07_2026.pdf"
       ],
-      "headline": "Q2 2026: revenue AED 484.5m (Q2 2025: 625.1m), EBITDA 77.2m (-57.2%), net profit 10.4m (Q2 2025: 105.4m).",
+      "headline": "Q2 2026: revenue AED 484.5m, EBITDA 77.2m, net profit 10.4m.",
       "facts": [
-        { "keywords": ["revenue"], "text": "Q2 2026 revenue: AED 484.5m (Q2 2025: 625.1m). H1 2026: AED 1,035.6m, down 15% YoY." },
-        { "keywords": ["ebitda"], "text": "Q2 2026 EBITDA: AED 77.2m, down 57.2% YoY. H1 2026: AED 198.0m, down 41%." },
-        { "keywords": ["profit"], "text": "Q2 2026 net profit: AED 10.4m (Q2 2025: 105.4m). H1 2026: AED 61.1m, down 68%." },
-        { "keywords": ["h1"], "text": "H1 2026: revenue AED 1,035.6m (-15%), EBITDA 198.0m (-41%), net profit 61.1m (-68%); 21.3 million taxi and limousine trips (-19%)." },
-        { "keywords": ["half"], "text": "H1 2026: revenue AED 1,035.6m (-15%), EBITDA 198.0m (-41%), net profit 61.1m (-68%); 21.3 million taxi and limousine trips (-19%)." },
-        { "keywords": ["trips"], "text": "H1 2026 taxi and limousine trips: 21.3 million, down 19%. Trips were down 37% YoY in April, improving to -11% in June." },
+        { "keywords": ["revenue"], "text": "Q2 2026 revenue: AED 484.5m. H1 2026: AED 1,035.6m." },
+        { "keywords": ["ebitda"], "text": "Q2 2026 EBITDA: AED 77.2m. H1 2026: AED 198.0m." },
+        { "keywords": ["profit"], "text": "Q2 2026 net profit: AED 10.4m. H1 2026: AED 61.1m." },
+        { "keywords": ["h1"], "text": "H1 2026: revenue AED 1,035.6m, EBITDA 198.0m, net profit 61.1m; 21.3 million taxi and limousine trips." },
+        { "keywords": ["half"], "text": "H1 2026: revenue AED 1,035.6m, EBITDA 198.0m, net profit 61.1m; 21.3 million taxi and limousine trips." },
+        { "keywords": ["trips"], "text": "H1 2026 taxi and limousine trips: 21.3 million." },
         { "keywords": ["drivers"], "text": "Drivers at 30 Jun 2026: 19,873." },
         { "keywords": ["fleet"], "text": "Fleet at 30 Jun 2026: 11,928 vehicles." },
         { "keywords": ["net", "debt"], "text": "Net debt at 30 Jun 2026: AED 590m, 1.1x net debt to EBITDA." },
@@ -61,13 +61,13 @@
       "sources": [
         "https://cdn.prod.website-files.com/656e39bd8b07a811ace24224/69fca780cefb25a831fb74f4_DTC_PR_E_07_05_2026.pdf"
       ],
-      "headline": "Q1 2026: revenue AED 551.1m (-6%), EBITDA 120.7m (-22%), net profit 50.7m (-39%).",
+      "headline": "Q1 2026: revenue AED 551.1m, EBITDA 120.7m, net profit 50.7m; Jan-Feb revenue up 10%.",
       "facts": [
-        { "keywords": ["revenue"], "text": "Q1 2026 revenue: AED 551.1m, down 6% YoY. Taxi 455.3m, limousine 29.2m, bus 33.7m, delivery bike 26.6m. Jan-Feb revenue was up 10%." },
-        { "keywords": ["ebitda"], "text": "Q1 2026 EBITDA: AED 120.7m, down 22% YoY, margin 21.9%. Jan-Feb EBITDA was up 17%." },
-        { "keywords": ["profit"], "text": "Q1 2026 net profit: AED 50.7m, down 39% YoY, margin 9.2%. Jan-Feb net profit was up 25%." },
+        { "keywords": ["revenue"], "text": "Q1 2026 revenue: AED 551.1m. Taxi 455.3m, limousine 29.2m, bus 33.7m, delivery bike 26.6m. Jan-Feb revenue was up 10%." },
+        { "keywords": ["ebitda"], "text": "Q1 2026 EBITDA: AED 120.7m, margin 21.9%. Jan-Feb EBITDA was up 17%." },
+        { "keywords": ["profit"], "text": "Q1 2026 net profit: AED 50.7m, margin 9.2%. Jan-Feb net profit was up 25%." },
         { "keywords": ["hailing"], "text": "E-hailing trips in Q1 2026: 5.0 million, up 9% YoY." },
-        { "keywords": ["trips"], "text": "Q1 2026 taxi and limousine trips: 11.0 million, down 14% YoY; e-hailing 5.0 million (+9%)." },
+        { "keywords": ["trips"], "text": "Q1 2026 taxi and limousine trips: 11.0 million; e-hailing 5.0 million (+9%)." },
         { "keywords": ["dividend"], "text": "FY2025 dividends: AED 302.7m (12.11 fils per share), up 7.5%. Final H2 2025 dividend AED 142.0m (5.68 fils), paid April 2026." },
         { "keywords": ["driverless"], "text": "DTC launched driverless ride-hailing with Baidu's Apollo Go: 50 vehicles first, more than 1,000 planned." },
         { "keywords": ["autonomous"], "text": "DTC launched driverless ride-hailing with Baidu's Apollo Go: 50 vehicles first, more than 1,000 planned." },
@@ -85,7 +85,7 @@
     "facts": [
       "Bolt trips in Q1 2026: 2.6 million, up 41% YoY (about 856k per month).",
       "Total drivers: 19,256 at 31 Mar 2026, up 2% YoY.",
-      "Q1 2026 net CapEx: AED 39 million, down 75% YoY.",
+      "Q1 2026 net CapEx: AED 39 million.",
       "Over 93% of the taxi and limousine fleet is hybrid or electric; target 100% by 2027."
     ]
   }
